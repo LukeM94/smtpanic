@@ -103,7 +103,7 @@ class ChaosEngine {
     });
   }
 
-  async processEmail(rawString, id) {
+async processEmail(rawString, id) {
     try {
       const emailContent = rawString.substring(rawString.indexOf('DATA') + 4);
       const parsed = await simpleParser(emailContent);

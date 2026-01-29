@@ -1,7 +1,46 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, forwardRef } from 'react';
 import DOMPurify from 'dompurify';
 import type { EmailItem, ChaosMode } from './types';
 import LicenseScreen from './components/LicenseScreen';
+import { ResizableBox } from 'react-resizable';
+
+import {
+  createTheme,
+  ThemeProvider,
+  CssBaseline,
+  Box,
+  Toolbar,
+  Typography,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  Chip,
+  Paper,
+  CircularProgress,
+  Divider,
+  Alert,
+  IconButton,
+  TextField,
+  InputAdornment,
+} from '@mui/material';
+import type { SelectChangeEvent } from '@mui/material';
+import {
+  CheckCircle,
+  Error,
+  ReportProblem,
+  DoNotDisturb,
+  HourglassEmpty,
+  Inbox,
+  LightModeOutlined,
+  DarkModeOutlined,
+  Search,
+} from '@mui/icons-material';
 
 // Extend window for the secure Electron API
 declare global {
@@ -18,25 +57,132 @@ declare global {
   }
 }
 
+const getDesignTokens = (mode: 'light' | 'dark') => ({
+  palette: {
+    mode,
+    ...(mode === 'light'
+      ? {
+          // palette values for light mode
+          primary: {
+            main: '#3f51b5',
+          },
+          secondary: {
+            main: '#f50057',
+          },
+          background: {
+            default: '#f4f6f8',
+            paper: '#ffffff',
+          },
+        }
+      : {
+          // palette values for dark mode
+          primary: {
+            main: '#90caf9',
+          },
+          secondary: {
+            main: '#f48fb1',
+          },
+          background: {
+            default: '#121212',
+            paper: '#1d1d1d',
+          },
+        }),
+  },
+  typography: {
+    fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+    h1: { fontSize: '2.5rem', fontWeight: 700 },
+    h2: { fontSize: '2rem', fontWeight: 600 },
+  },
+  components: {
+    MuiPaper: {
+      styleOverrides: {
+        root: {
+          borderRadius: 8,
+        },
+      },
+    },
+  },
+});
+
+
+const initialDrawerWidth = 320;
+
+const chaosModeConfig = {
+  HEALTHY: { label: 'Normal Operation', icon: <CheckCircle color="success" />, color: 'success' },
+  TIMEOUT: { label: 'Timeout (Hang)', icon: <HourglassEmpty color="warning" />, color: 'warning' },
+  DROP: { label: 'Network Drop', icon: <Error color="error" />, color: 'error' },
+  REJECT: { label: 'Hard Reject (554)', icon: <DoNotDisturb color="secondary" />, color: 'secondary' },
+};
+
+const CustomResizeHandle = forwardRef((props, ref) => (
+  <Box
+    ref={ref}
+    {...props}
+    sx={{
+      width: '10px',
+      height: '100%',
+      cursor: 'ew-resize',
+      position: 'absolute',
+      right: '-5px',
+      top: 0,
+      zIndex: 1,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      '&::after': {
+        content: '""',
+        display: 'block',
+        width: '1px',
+        height: '30px',
+        backgroundColor: 'divider',
+        transition: 'all 0.2s ease-in-out',
+      },
+      '&:hover::after': {
+        width: '3px',
+        backgroundColor: 'primary.main',
+      },
+    }}
+  />
+));
+
+
 export default function App() {
   const [items, setItems] = useState<EmailItem[]>([]);
   const [selected, setSelected] = useState<EmailItem | null>(null);
   const [chaosMode, setChaosMode] = useState<ChaosMode>('HEALTHY');
   const [isLicensed, setIsLicensed] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<'light' | 'dark'>('light');
+  const [drawerWidth, setDrawerWidth] = useState(initialDrawerWidth);
+  const [windowHeight, setWindowHeight] = useState<number>(typeof window !== 'undefined' ? window.innerHeight : 800);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const colorMode = useMemo(
+    () => ({
+      toggleColorMode: () => {
+        setMode((prevMode) => (prevMode === 'light' ? 'dark' : 'light'));
+      },
+    }),
+    [],
+  );
+
+  const theme = useMemo(() => createTheme(getDesignTokens(mode)), [mode]);
 
   useEffect(() => {
-    // Check for existing license on mount
     const checkExistingLicense = async () => {
       const license = await window.electronAPI.checkLicense();
       setIsLicensed(!!license);
     };
-    
     checkExistingLicense();
   }, []);
 
   useEffect(() => {
+    const handleResize = () => setWindowHeight(window.innerHeight);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
     if (isLicensed) {
-      // Use secure IPC API
       window.electronAPI.onEmailUpdate((item: EmailItem) => {
         setItems((prev) => [item, ...prev]);
       });
@@ -47,105 +193,180 @@ export default function App() {
     }
   }, [isLicensed]);
 
-  const handleModeChange = (mode: ChaosMode) => {
+  const handleModeChange = (event: SelectChangeEvent<ChaosMode>) => {
+    const mode = event.target.value as ChaosMode;
     setChaosMode(mode);
     window.electronAPI.setChaosMode(mode);
   };
-
+  
   const handleLicenseValidated = () => {
     setIsLicensed(true);
   };
 
-  // Show loading state while checking license
-  if (isLicensed === null) {
-    return (
-      <div className="flex items-center justify-center h-screen bg-gray-900">
-        <div className="text-white text-xl">Loading...</div>
-      </div>
+  const onResize = (_event: unknown, { size }: { size: { width: number; height: number } }) => {
+    setDrawerWidth(size.width);
+  };
+
+  const filteredItems = useMemo(() => {
+    return items.filter((item) =>
+      item.subject.toLowerCase().includes(searchTerm.toLowerCase())
     );
+  }, [items, searchTerm]);
+
+  const renderLoading = () => (
+    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', bgcolor: 'background.default' }}>
+      <CircularProgress />
+    </Box>
+  );
+
+  if (isLicensed === null) {
+    return <ThemeProvider theme={theme}><CssBaseline />{renderLoading()}</ThemeProvider>;
   }
 
-  // Show license screen if not licensed
   if (!isLicensed) {
-    return <LicenseScreen onLicenseValidated={handleLicenseValidated} />;
+    return <ThemeProvider theme={theme}><CssBaseline /><LicenseScreen onLicenseValidated={handleLicenseValidated} /></ThemeProvider>;
   }
 
-  // Show main app if licensed
   return (
-    <div className="flex h-screen bg-gray-50 text-gray-900 font-sans">
-      {/* Sidebar */}
-      <div className="w-80 border-r bg-white flex flex-col">
-        <div className="p-4 border-b bg-gray-100">
-          <h1 className="font-bold text-lg mb-2">⚰️ Postmortem</h1>
-          
-          <label className="text-xs font-bold text-gray-500 uppercase">Chaos Mode</label>
-          <select 
-            value={chaosMode}
-            onChange={(e) => handleModeChange(e.target.value as ChaosMode)}
-            className="w-full mt-1 p-2 border rounded text-sm bg-white"
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Box sx={{ display: 'flex', height: '100vh', overflow: 'hidden' }}>
+        <ResizableBox
+          width={drawerWidth}
+          height={windowHeight}
+          axis="x"
+          minConstraints={[300, windowHeight]}
+          maxConstraints={[800, windowHeight]}
+          onResize={onResize}
+          resizeHandles={['e']}
+          handle={<CustomResizeHandle />}
+        >
+          <Box
+            sx={{
+              width: drawerWidth,
+              height: '100vh',
+              bgcolor: 'background.paper',
+              borderRight: 1,
+              borderColor: 'divider',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
           >
-            <option value="HEALTHY">🟢 Normal Operation</option>
-            <option value="TIMEOUT">🟡 Timeout (Hang)</option>
-            <option value="DROP">🔴 Network Drop</option>
-            <option value="REJECT">⛔ Hard Reject (554)</option>
-          </select>
-        </div>
-
-        <div className="overflow-y-auto flex-1">
-          {items.map((item) => (
-            <div 
-              key={item.id} 
-              onClick={() => setSelected(item)}
-              className={`p-3 border-b cursor-pointer hover:bg-blue-50 ${selected?.id === item.id ? 'bg-blue-100 border-l-4 border-blue-500' : ''}`}
-            >
-              <div className="flex justify-between items-center mb-1">
-                 <span className={`text-xs font-bold px-1.5 rounded ${item.status === 'FAILED' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-                   {item.status}
-                 </span>
-                 <span className="text-xs text-gray-400">
-                   {new Date(item.timestamp).toLocaleTimeString()}
-                 </span>
-              </div>
-              <div className="font-semibold text-sm truncate">{item.subject}</div>
-              <div className="text-xs text-gray-500 truncate">{item.from}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Viewer */}
-      <div className="flex-1 flex flex-col bg-gray-50 p-6">
-        {selected ? (
-          <div className="bg-white shadow rounded-lg h-full flex flex-col overflow-hidden">
-            <div className="p-6 border-b">
-               <h2 className="text-2xl font-bold mb-2">{selected.subject}</h2>
-               
-               {selected.status === 'FAILED' ? (
-                 <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded">
-                   <strong>Cause of Death:</strong> {selected.reason}
-                 </div>
-               ) : (
-                 <div className="text-sm text-gray-600">
-                   <strong>From:</strong> {selected.from}
-                 </div>
-               )}
-            </div>
-            
-            {/* Safe HTML Rendering */}
-            <div className="flex-1 p-6 overflow-auto">
-               <div 
-                 dangerouslySetInnerHTML={{ 
-                   __html: DOMPurify.sanitize(selected.html) 
-                 }} 
-               />
-            </div>
-          </div>
-        ) : (
-          <div className="h-full flex items-center justify-center text-gray-400">
-            Select an event to investigate
-          </div>
-        )}
-      </div>
-    </div>
+            <Toolbar sx={{ borderBottom: 1, borderColor: 'divider' }}>
+              <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
+                ⚰️ Postmortem
+              </Typography>
+              <IconButton onClick={colorMode.toggleColorMode}>
+                {theme.palette.mode === 'dark' ? <LightModeOutlined /> : <DarkModeOutlined />}
+              </IconButton>
+            </Toolbar>
+            <Divider />
+            <Box sx={{ p: 2 }}>
+              <FormControl fullWidth>
+                <InputLabel id="chaos-mode-label">Chaos Mode</InputLabel>
+                <Select<ChaosMode>
+                  labelId="chaos-mode-label"
+                  id="chaos-mode-select"
+                  value={chaosMode}
+                  label="Chaos Mode"
+                  onChange={handleModeChange}
+                  renderValue={(value: ChaosMode) => (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      {chaosModeConfig[value].icon}
+                      {chaosModeConfig[value].label}
+                    </Box>
+                  )}
+                >
+                  {Object.entries(chaosModeConfig).map(([modeKey, { label, icon }]) => (
+                    <MenuItem key={modeKey} value={modeKey}>
+                      <ListItemIcon>{icon}</ListItemIcon>
+                      <ListItemText primary={label} />
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Box>
+            <Divider />
+            <List sx={{ flexGrow: 1, overflowY: 'auto' }}>
+              {filteredItems.map((item) => (
+                <ListItem key={item.id} disablePadding>
+                  <ListItemButton selected={selected?.id === item.id} onClick={() => setSelected(item)}>
+                    <ListItemIcon sx={{ mr: 2 }}>
+                      <Chip
+                        label={item.status}
+                        color={item.status === 'FAILED' ? 'error' : 'success'}
+                        size="small"
+                        sx={{ minWidth: '70px' }}
+                      />
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={item.subject}
+                      secondary={item.from}
+                      primaryTypographyProps={{ noWrap: true, fontWeight: 'medium' }}
+                      secondaryTypographyProps={{ noWrap: true }}
+                    />
+                    <Typography variant="caption" sx={{ ml: 1, color: 'text.disabled' }}>
+                      {new Date(item.timestamp).toLocaleTimeString()}
+                    </Typography>
+                  </ListItemButton>
+                </ListItem>
+              ))}
+            </List>
+          </Box>
+        </ResizableBox>
+        
+        <Box
+          component="main"
+          sx={{ flexGrow: 1, bgcolor: 'background.default', p: 3, height: '100vh', overflowY: 'hidden', width: `calc(100% - ${drawerWidth}px)` }}
+        >
+          {items.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              <TextField
+                fullWidth
+                variant="outlined"
+                placeholder="Search by subject..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search />
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Box>
+          )}
+          {selected ? (
+            <Paper elevation={4} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+              <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
+                <Typography variant="h5" component="h2" gutterBottom>
+                  {selected.subject}
+                </Typography>
+                {selected.status === 'FAILED' ? (
+                  <Alert severity="error" icon={<ReportProblem fontSize="inherit" />}>
+                    <Box component="span" sx={{ fontWeight: 'bold' }}>Cause of Death:</Box> {selected.reason}
+                  </Alert>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    <Box component="span" sx={{ fontWeight: 'bold' }}>From:</Box> {selected.from}
+                  </Typography>
+                )}
+              </Box>
+              <Box sx={{ p: 2, overflowY: 'auto', flexGrow: 1, '& a': { color: 'primary.main' } }} 
+                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selected.html) }} 
+              />
+            </Paper>
+          ) : (
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary', textAlign: 'center' }}>
+              <Inbox sx={{ fontSize: 60, mb: 2 }} />
+              <Typography variant="h6">Your inbox is empty</Typography>
+              <Typography variant="body2">Emails sent to the chaos engine will appear here.</Typography>
+            </Box>
+          )}
+        </Box>
+      </Box>
+    </ThemeProvider>
   );
 }

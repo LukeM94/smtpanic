@@ -1,4 +1,15 @@
 import { useState } from 'react';
+import {
+  Container,
+  Box,
+  Typography,
+  TextField,
+  Button,
+  CircularProgress,
+  Alert,
+  Link,
+  Paper,
+} from '@mui/material';
 
 interface LicenseScreenProps {
   onLicenseValidated: () => void;
@@ -58,63 +69,79 @@ export default function LicenseScreen({ onLicenseValidated }: LicenseScreenProps
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-      <div className="w-full max-w-md p-8 bg-white rounded-lg shadow-2xl">
-        <div className="text-center mb-8">
-          <div className="text-6xl mb-4">⚰️</div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Postmortem</h1>
-          <p className="text-gray-600">Enter your license key to continue</p>
-        </div>
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'linear-gradient(135deg, #232526 0%, #414345 100%)',
+      }}
+    >
+      <Container maxWidth="xs">
+        <Paper elevation={12} sx={{ p: 4, borderRadius: 2 }}>
+          <Box sx={{ textAlign: 'center', mb: 3 }}>
+            <Typography variant="h2" component="div" sx={{ mb: 2 }}>
+              ⚰️
+            </Typography>
+            <Typography variant="h4" component="h1" gutterBottom>
+              Postmortem
+            </Typography>
+            <Typography color="text.secondary">
+              Enter your license key to continue
+            </Typography>
+          </Box>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="license" className="block text-sm font-medium text-gray-700 mb-2">
-              License Key
-            </label>
-            <input
+          <form onSubmit={handleSubmit}>
+            <TextField
               id="license"
-              type="text"
+              label="License Key"
               value={licenseKey}
               onChange={handleInputChange}
               onPaste={handlePaste}
               placeholder="XXXX-XXXX-XXXX-XXXX"
-              className="w-full px-4 py-3 text-center text-lg font-mono border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              fullWidth
               disabled={isValidating}
               autoFocus
-            />
-          </div>
-
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-600">{error}</p>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={licenseKey.length < 19 || isValidating}
-            className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-colors duration-200"
-          >
-            {isValidating ? 'Validating...' : 'Activate License'}
-          </button>
-        </form>
-
-        <div className="mt-6 pt-6 border-t border-gray-200 text-center">
-          <p className="text-sm text-gray-600">
-            Don't have a license?{' '}
-            <a 
-              href="#" 
-              onClick={(e) => {
-                e.preventDefault();
-                window.electronAPI.openExternal('https://gumroad.com/postmortem');
+              margin="normal"
+              inputProps={{
+                style: { textAlign: 'center', fontFamily: 'monospace', fontSize: '1.2rem' }
               }}
-              className="text-blue-600 hover:text-blue-700 font-medium"
+            />
+
+            {error && (
+              <Alert severity="error" sx={{ mt: 2, mb: 1 }}>
+                {error}
+              </Alert>
+            )}
+
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              disabled={licenseKey.length < 19 || isValidating}
+              sx={{ mt: 2, py: 1.5 }}
             >
-              Purchase here
-            </a>
-          </p>
-        </div>
-      </div>
-    </div>
+              {isValidating ? <CircularProgress size={24} color="inherit" /> : 'Activate License'}
+            </Button>
+          </form>
+
+          <Box sx={{ mt: 3, pt: 3, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
+            <Typography variant="body2" color="text.secondary">
+              Don't have a license?{' '}
+              <Link
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.electronAPI.openExternal('https://gumroad.com/postmortem');
+                }}
+              >
+                Purchase here
+              </Link>
+            </Typography>
+          </Box>
+        </Paper>
+      </Container>
+    </Box>
   );
 }
