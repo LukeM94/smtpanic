@@ -1,5 +1,5 @@
 # ⚰️ Postmortem
-**The Chaos Engineering Tool for Email**
+**The Chaos Engineering Tool for Email!**
 
 Email fails in production — slowly, silently, and expensively.
 
