@@ -1,13 +1,13 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const ChaosEngine = require('./chaos-engine.cjs');
-const LicenseManager = require('./license.cjs');
+const Database = require('./database.cjs');
 
 let mainWindow;
 let engine;
-let licenseManager;
+let db;
 
-function createWindow() {
+async function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -33,13 +33,14 @@ function createWindow() {
   }
 
   // Start the Engine
-  engine = new ChaosEngine(mainWindow);
+  engine = new ChaosEngine(mainWindow, db);
   engine.start();
 }
 
 // Initialize license manager
-app.whenReady().then(() => {
-  licenseManager = new LicenseManager(app);
+app.whenReady().then(async () => {
+  db = new Database();
+  await db.ready;
   createWindow();
 });
 
@@ -50,21 +51,9 @@ ipcMain.on('set-chaos', (event, mode) => {
   }
 });
 
-// License management IPC handlers
-ipcMain.handle('validate-license', async (event, key) => {
-  if (licenseManager.validateKey(key)) {
-    licenseManager.saveLicense(key);
-    return true;
-  }
-  return false;
-});
-
-ipcMain.handle('check-license', async () => {
-  return licenseManager.loadLicense();
-});
-
-ipcMain.handle('remove-license', async () => {
-  return licenseManager.removeLicense();
+// Get emails from database
+ipcMain.handle('get-emails', async () => {
+  return await db.getEmails();
 });
 
 ipcMain.on('open-external', (event, url) => {

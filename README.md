@@ -5,6 +5,8 @@ Email fails in production — slowly, silently, and expensively.
 
 Postmortem lets you **break email on purpose** during development, so you can prove your application retries, recovers, and alerts correctly *before* users do.
 
+Open source and free to use. If it helps, consider buying a coffee: [buymeacoffee.com/lukemorton](https://buymeacoffee.com/lukemorton)
+
 ---
 
 ## ⚡️ The Pitch
@@ -45,7 +47,7 @@ graph LR
     A[User Application] -- SMTP (Port 1025) --> B[Chaos Engine]
     B{Chaos Mode?}
     B -- Timeout / Drop --> C[Kill Connection]
-    B -- Healthy --> D[Parse & Store In-Memory]
+    B -- Healthy --> D[Parse & Store on Disk]
     D --> E[React Dashboard]
 ````
 
@@ -147,22 +149,22 @@ const transport = nodemailer.createTransport({
 
 ### Core Technologies
 
-* **Runtime:** Electron (v28+)
+* **Runtime:** Electron (v40+)
 * **Backend:** Node.js `net` module (raw TCP) + `mailparser`
 * **Frontend:** React (Vite) + Tailwind CSS
 * **Security:** DOMPurify (HTML sanitisation)
-* **Storage:** Ephemeral in-memory (resets on restart)
+* **Storage:** Local JSON database (persisted under Electron user data)
 
 ### Directory Structure
 
 ```bash
 postmortem/
 ├── electron/
-│   ├── main.js          # App lifecycle & window management
-│   └── chaos-engine.js  # The SMTP state machine (the product)
+│   ├── main.cjs         # App lifecycle & window management
+│   └── chaos-engine.cjs # The SMTP state machine (the product)
 ├── src/
-│   ├── App.jsx          # Dashboard logic
-│   └── main.jsx         # React entry point
+│   ├── App.tsx          # Dashboard logic
+│   └── main.tsx         # React entry point
 ├── package.json         # Scripts: "electron:start"
 └── README.md            # You are here
 ```
@@ -208,23 +210,14 @@ node test-email.js
 
 ## 📦 Building for Release
 
-Produces a `.exe` (Windows) or `.dmg` (macOS) in the `dist/` folder.
+Produces platform installers in the `release/` folder.
 
 ```bash
-npm run build
+npm run electron:build
 ```
 
 ---
 
 ## 📄 License
 
-Postmortem is a commercial, paid product.
-
-A one-time license key is required for activation.
-Licenses are validated via Lemon Squeezy and stored locally.
-
-No subscriptions.
-No accounts.
-No telemetry.
-
-Copyright © 2026 Postmortem. All rights reserved.
+MIT — see `LICENSE`.

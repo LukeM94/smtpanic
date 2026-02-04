@@ -8,6 +8,8 @@ export interface EmailItem {
   status: 'DELIVERED' | 'FAILED';
   reason?: string;
   timestamp: Date | string;
+  headers?: Record<string, string | string[] | undefined>;
+  conversationLog?: string;
 }
 
 export type ChaosMode = 'HEALTHY' | 'TIMEOUT' | 'DROP' | 'REJECT';

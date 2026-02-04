@@ -1,14 +1,10 @@
 # 📦 Postmortem Distribution Guide
 
-## 🔑 NEW: License Key System Implemented!
+## ✅ Open Source Distribution
 
-Postmortem now requires a valid license key to run. See [LICENSE-QUICK-START.md](LICENSE-QUICK-START.md) for details.
-
-**Before distributing:**
-1. Generate license keys: `node generate-keys.cjs 100 --save`
-2. Update purchase URL in [src/components/LicenseScreen.tsx](src/components/LicenseScreen.tsx)
-3. Set up your Gumroad or Lemon Squeezy store
-4. Upload keys or configure automatic delivery
+Postmortem is now free and open source. You can distribute prebuilt binaries
+or let developers build from source. If you publish binaries, consider adding
+an unsigned warning in the README and a donation link.
 
 ---
 

@@ -16,7 +16,18 @@ client.connect(port, host, () => {
         'MAIL FROM: <founder@startup.com>\r\n',
         'RCPT TO: <user@example.com>\r\n',
         'DATA\r\n',
-        'Subject: It Works!\r\nFrom: Founder <founder@startup.com>\r\nTo: User <user@example.com>\r\n\r\n<h1>Hello from the Chaos Engine!</h1>\r\nThis is a test email.\r\n.\r\n',
+        'Date: ' + new Date().toISOString() + '\r\n' +
+        'Subject: It Works!\r\n' +
+        'From: Founder <founder@startup.com>\r\n' +
+        'To: User <user@example.com>\r\n' +
+        'Message-ID: <test-' + Date.now() + '@startup.com>\r\n' +
+        'Content-Type: text/html; charset=utf-8\r\n' +
+        'X-Mailer: Postmortem Test Client\r\n' +
+        'X-Custom-Header: Testing Headers Display\r\n' +
+        '\r\n' +
+        '<h1>Hello from the Chaos Engine!</h1>\r\n' +
+        'This is a test email with proper headers.\r\n' +
+        '.\r\n',
         'QUIT\r\n'
     ];
 

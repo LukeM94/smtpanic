@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, forwardRef } from 'react';
 import DOMPurify from 'dompurify';
 import type { EmailItem, ChaosMode } from './types';
-import LicenseScreen from './components/LicenseScreen';
 import { ResizableBox } from 'react-resizable';
 
 import {
@@ -22,12 +21,19 @@ import {
   InputLabel,
   Chip,
   Paper,
-  CircularProgress,
   Divider,
   Alert,
   IconButton,
   TextField,
   InputAdornment,
+  Tabs,
+  Tab,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
 } from '@mui/material';
 import type { SelectChangeEvent } from '@mui/material';
 import {
@@ -40,6 +46,7 @@ import {
   LightModeOutlined,
   DarkModeOutlined,
   Search,
+  Dns,
 } from '@mui/icons-material';
 
 // Extend window for the secure Electron API
@@ -47,11 +54,9 @@ declare global {
   interface Window {
     electronAPI: {
       onEmailUpdate: (callback: (item: EmailItem) => void) => void;
+      fetchInitialEmails: () => Promise<EmailItem[]>;
       setChaosMode: (mode: ChaosMode) => void;
       removeAllListeners: () => void;
-      validateLicense: (key: string) => Promise<boolean>;
-      checkLicense: () => Promise<string | null>;
-      removeLicense: () => Promise<boolean>;
       openExternal: (url: string) => void;
     };
   }
@@ -114,7 +119,7 @@ const chaosModeConfig = {
   REJECT: { label: 'Hard Reject (554)', icon: <DoNotDisturb color="secondary" />, color: 'secondary' },
 };
 
-const CustomResizeHandle = forwardRef((props, ref) => (
+const CustomResizeHandle = forwardRef<HTMLDivElement>((props, ref) => (
   <Box
     ref={ref}
     {...props}
@@ -150,11 +155,21 @@ export default function App() {
   const [items, setItems] = useState<EmailItem[]>([]);
   const [selected, setSelected] = useState<EmailItem | null>(null);
   const [chaosMode, setChaosMode] = useState<ChaosMode>('HEALTHY');
-  const [isLicensed, setIsLicensed] = useState<boolean | null>(null);
   const [mode, setMode] = useState<'light' | 'dark'>('light');
   const [drawerWidth, setDrawerWidth] = useState(initialDrawerWidth);
   const [windowHeight, setWindowHeight] = useState<number>(typeof window !== 'undefined' ? window.innerHeight : 800);
   const [searchTerm, setSearchTerm] = useState('');
+  const [emailTab, setEmailTab] = useState<'body' | 'headers' | 'log'>('body');
+
+  const handleSelectEmail = (item: EmailItem) => {
+    setSelected(item);
+    // Default to 'log' for failed items, 'body' for delivered, but only if the log exists
+    if (item.status === 'FAILED' && item.conversationLog) {
+      setEmailTab('log');
+    } else {
+      setEmailTab('body');
+    }
+  };
 
   const colorMode = useMemo(
     () => ({
@@ -168,30 +183,25 @@ export default function App() {
   const theme = useMemo(() => createTheme(getDesignTokens(mode)), [mode]);
 
   useEffect(() => {
-    const checkExistingLicense = async () => {
-      const license = await window.electronAPI.checkLicense();
-      setIsLicensed(!!license);
-    };
-    checkExistingLicense();
-  }, []);
-
-  useEffect(() => {
     const handleResize = () => setWindowHeight(window.innerHeight);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   useEffect(() => {
-    if (isLicensed) {
-      window.electronAPI.onEmailUpdate((item: EmailItem) => {
-        setItems((prev) => [item, ...prev]);
-      });
+    window.electronAPI.onEmailUpdate((item: EmailItem) => {
+      // console.log('Received email update in renderer:', item); // Keep this for now
+      setItems((prev) => [item, ...prev]);
+    });
 
-      return () => {
-        window.electronAPI.removeAllListeners();
-      };
-    }
-  }, [isLicensed]);
+    window.electronAPI.fetchInitialEmails().then((initialItems) => {
+      setItems(initialItems);
+    });
+
+    return () => {
+      window.electronAPI.removeAllListeners();
+    };
+  }, []);
 
   const handleModeChange = (event: SelectChangeEvent<ChaosMode>) => {
     const mode = event.target.value as ChaosMode;
@@ -199,10 +209,6 @@ export default function App() {
     window.electronAPI.setChaosMode(mode);
   };
   
-  const handleLicenseValidated = () => {
-    setIsLicensed(true);
-  };
-
   const onResize = (_event: unknown, { size }: { size: { width: number; height: number } }) => {
     setDrawerWidth(size.width);
   };
@@ -212,20 +218,6 @@ export default function App() {
       item.subject.toLowerCase().includes(searchTerm.toLowerCase())
     );
   }, [items, searchTerm]);
-
-  const renderLoading = () => (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', bgcolor: 'background.default' }}>
-      <CircularProgress />
-    </Box>
-  );
-
-  if (isLicensed === null) {
-    return <ThemeProvider theme={theme}><CssBaseline />{renderLoading()}</ThemeProvider>;
-  }
-
-  if (!isLicensed) {
-    return <ThemeProvider theme={theme}><CssBaseline /><LicenseScreen onLicenseValidated={handleLicenseValidated} /></ThemeProvider>;
-  }
 
   return (
     <ThemeProvider theme={theme}>
@@ -291,7 +283,7 @@ export default function App() {
             <List sx={{ flexGrow: 1, overflowY: 'auto' }}>
               {filteredItems.map((item) => (
                 <ListItem key={item.id} disablePadding>
-                  <ListItemButton selected={selected?.id === item.id} onClick={() => setSelected(item)}>
+                  <ListItemButton selected={selected?.id === item.id} onClick={() => handleSelectEmail(item)}>
                     <ListItemIcon sx={{ mr: 2 }}>
                       <Chip
                         label={item.status}
@@ -354,9 +346,68 @@ export default function App() {
                   </Typography>
                 )}
               </Box>
-              <Box sx={{ p: 2, overflowY: 'auto', flexGrow: 1, '& a': { color: 'primary.main' } }} 
-                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selected.html) }} 
-              />
+              
+              <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+                <Tabs value={emailTab} onChange={(_e, newValue) => setEmailTab(newValue)} aria-label="email content tabs">
+                  {selected.status === 'DELIVERED' && <Tab label="Body" value="body" />}
+                  {selected.status === 'DELIVERED' && <Tab label="Headers" value="headers" />}
+                  <Tab label="Log" value="log" icon={<Dns />} iconPosition="start" />
+                </Tabs>
+              </Box>
+
+              {emailTab === 'body' && selected.status === 'DELIVERED' && (
+                <Box sx={{ p: 2, overflowY: 'auto', flexGrow: 1, '& a': { color: 'primary.main' } }} 
+                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(selected.html) }} 
+                />
+              )}
+              {emailTab === 'headers' && selected.status === 'DELIVERED' && (
+                <TableContainer component={Box} sx={{ overflowY: 'auto', flexGrow: 1 }}>
+                  {/* Debug info */}
+                  {(!selected.headers || Object.keys(selected.headers).length === 0) && (
+                    <Box sx={{ p: 2 }}>
+                      <Typography color="text.secondary">
+                        No headers found. Debug info:
+                      </Typography>
+                      <Typography variant="body2" component="pre" sx={{ mt: 1, fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                        {JSON.stringify({ 
+                          hasHeaders: !!selected.headers, 
+                          headersType: typeof selected.headers,
+                          headerKeys: selected.headers ? Object.keys(selected.headers) : null,
+                          headersContent: selected.headers 
+                        }, null, 2)}
+                      </Typography>
+                    </Box>
+                  )}
+                  
+                  {selected.headers && Object.keys(selected.headers).length > 0 && (
+                    <Table stickyHeader size="small">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Header</TableCell>
+                          <TableCell>Value</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {Object.entries(selected.headers).map(([key, value]) => (
+                          <TableRow key={key} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
+                            <TableCell component="th" scope="row" sx={{ fontWeight: 'medium', verticalAlign: 'top' }}>
+                              {key}
+                            </TableCell>
+                            <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{Array.isArray(value) ? value.join('\n') : value}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </TableContainer>
+              )}
+               {emailTab === 'log' && (
+                <Box sx={{ p: 2, overflowY: 'auto', flexGrow: 1, bgcolor: 'background.paper' }}>
+                  <Box component="pre" sx={{ margin: 0, fontFamily: 'monospace', fontSize: '0.875rem' }}>
+                    {JSON.stringify(selected, null, 2)}
+                  </Box>
+                </Box>
+              )}
             </Paper>
           ) : (
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary', textAlign: 'center' }}>
