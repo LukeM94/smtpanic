@@ -1,4 +1,5 @@
 # ⚰️ Postmortem
+[![GitHub release](https://img.shields.io/github/v/release/LukeM94/postmortem?display_name=tag)](https://github.com/LukeM94/postmortem/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
 **The Chaos Engineering Tool for Email!**
 
 Email fails in production — slowly, silently, and expensively.
@@ -218,6 +219,38 @@ npm run electron:build
 
 ---
 
+## ⬇️ Download
+
+Get the latest macOS, Windows, and Linux builds from GitHub Releases:
+
+[Download Postmortem](https://github.com/LukeM94/postmortem/releases/latest)
+
+Note: Builds are currently unsigned. macOS and Windows may show a security warning on first launch.
+
+---
+
+## 🏷️ Release Process
+
+GitHub Actions builds and publishes releases for macOS, Windows, and Linux when
+you push a version tag.
+
+```bash
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
+```
+
+Release notes are generated automatically based on PR labels.
+
+Suggested labels:
+- `feature` or `enhancement`
+- `bug` or `fix`
+- `chore` or `maintenance`
+- `skip-changelog` (excludes from notes)
+
+---
+
 ## 📄 License
 
 MIT — see `LICENSE`.
+
+Changelog: see `CHANGELOG.md` (release notes live in GitHub Releases).
