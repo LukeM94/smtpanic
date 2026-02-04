@@ -1,6 +1,6 @@
 # ⚰️ Postmortem
 
-[![GitHub tag](https://img.shields.io/github/v/tag/LukeM94/postmortem?sort=semver)](https://github.com/LukeM94/postmortem/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
+[![GitHub tag](https://img.shields.io/github/v/tag/LukeM94/postmortem)](https://github.com/LukeM94/postmortem/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
 
 **The Chaos Engineering Tool for Email!**
 
