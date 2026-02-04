@@ -157,36 +157,20 @@ class ChaosEngine {
 
 async processEmail(emailContent, id, conversationLog) {
     try {
-      console.log('=== DEBUG: Email Content ===');
-      console.log('Email content to parse:', emailContent);
-      
       const parsed = await simpleParser(emailContent);
-      
-      console.log('=== DEBUG: Headers Processing ===');
-      console.log('parsed.headers exists?', !!parsed.headers);
-      console.log('parsed.headers type:', typeof parsed.headers);
-      console.log('parsed.headers is Map?', parsed.headers instanceof Map);
-      console.log('parsed.headers size:', parsed.headers?.size);
-      
+
       // Convert headers Map to plain object
       const headers = {};
       if (parsed.headers && parsed.headers instanceof Map) {
-        console.log('Processing as Map, size:', parsed.headers.size);
         parsed.headers.forEach((value, key) => {
-          console.log(`  Header: ${key} = ${value}`);
           headers[key] = Array.isArray(value) ? value.join(', ') : String(value);
         });
       } else if (parsed.headers && typeof parsed.headers === 'object') {
-        console.log('Processing as object, keys:', Object.keys(parsed.headers));
         Object.entries(parsed.headers).forEach(([key, value]) => {
-          console.log(`  Header: ${key} = ${value}`);
           headers[key] = Array.isArray(value) ? value.join(', ') : String(value);
         });
       }
-      
-      console.log('Final headers object keys:', Object.keys(headers));
-      console.log('Final headers:', headers);
-      
+
       const emailObj = {
         id: id,
         subject: parsed.subject || '(No Subject)',
