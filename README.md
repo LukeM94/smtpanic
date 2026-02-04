@@ -1,5 +1,7 @@
 # ⚰️ Postmortem
-[![GitHub release](https://img.shields.io/github/v/release/LukeM94/postmortem?display_name=tag)](https://github.com/LukeM94/postmortem/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
+
+[![GitHub tag](https://img.shields.io/github/v/tag/LukeM94/postmortem?sort=semver)](https://github.com/LukeM94/postmortem/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
+
 **The Chaos Engineering Tool for Email!**
 
 Email fails in production — slowly, silently, and expensively.
