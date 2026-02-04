@@ -9,6 +9,7 @@ class ChaosEngine {
     this.mode = 'HEALTHY'; // HEALTHY, TIMEOUT, DROP, REJECT
     this.maxRetries = 5;
     this.retryCount = 0;
+    this.timeoutMs = 30000;
   }
 
   async start() {
@@ -34,13 +35,14 @@ class ChaosEngine {
       }
     });
 
-    this.server.listen(this.port, '127.0.0.1', () => {
+    this.server.on('listening', () => {
       console.log(`⚰️ Postmortem listening on 127.0.0.1:${this.port}`);
-      // Notify renderer of the port being used
       if (this.window && this.window.webContents) {
-        this.window.webContents.send('server-ready', { port: this.port });
+        this.window.webContents.send('server-ready', { host: '127.0.0.1', port: this.port });
       }
     });
+
+    this.server.listen(this.port, '127.0.0.1');
   }
 
   handleConnection(socket) {
@@ -49,8 +51,12 @@ class ChaosEngine {
     console.log(`[${clientId}] New Connection`);
 
     const writeAndLog = (message) => {
-      conversationLog.push(`S: ${message.trim()}`);
+      conversationLog.push(`S: ${message.trimEnd()}`);
       socket.write(message);
+    };
+
+    const logClientLine = (line, prefix = 'C') => {
+      conversationLog.push(`${prefix}: ${line}`);
     };
 
     // CHAOS MODE: TIMEOUT (Hang)
@@ -58,6 +64,9 @@ class ChaosEngine {
       console.log(`[${clientId}] Simulating HANG...`);
       conversationLog.push('S: (No response - simulating timeout)');
       this.logFailure(clientId, 'Connection Timeout', conversationLog.join('\n'));
+      socket.setTimeout(this.timeoutMs, () => {
+        socket.destroy();
+      });
       return; // Do nothing.
     }
 
@@ -72,66 +81,82 @@ class ChaosEngine {
     // Normal Handshake
     writeAndLog('220 Postmortem Ready\r\n');
 
-    let dataBuffer = '';
+    let buffer = '';
+    let inData = false;
+    let dataLines = [];
+
+    const flushEmail = () => {
+      const emailContent = dataLines.join('\r\n');
+      writeAndLog('250 OK: Queued\r\n');
+      this.processEmail(emailContent, clientId, conversationLog.join('\n'));
+      dataLines = [];
+      inData = false;
+    };
 
     socket.on('data', (chunk) => {
-      const command = chunk.toString();
-      conversationLog.push(`C: ${command.trim()}`);
-      dataBuffer += command;
+      buffer += chunk.toString('utf8');
+      const lines = buffer.split('\r\n');
+      buffer = lines.pop();
 
-      // CHAOS MODE: DROP (Kill connection mid-stream)
-      if (this.mode === 'DROP' && command.includes('DATA')) {
-        console.log(`[${clientId}] Simulating DROP...`);
-        conversationLog.push('S: (Connection dropped)');
-        socket.destroy();
-        this.logFailure(clientId, 'Connection Reset at DATA', conversationLog.join('\n'));
-        return;
-      }
+      for (const line of lines) {
+        if (inData) {
+          if (line === '.') {
+            logClientLine('.');
+            flushEmail();
+            continue;
+          }
 
-      // Standard SMTP State Machine
-      if (command.startsWith('EHLO') || command.startsWith('HELO')) {
-        writeAndLog('250-Hello\r\n250 OK\r\n');
-      } 
-      else if (command.startsWith('MAIL FROM')) {
-        writeAndLog('250 OK\r\n');
-      } 
-      else if (command.startsWith('RCPT TO')) {
-        writeAndLog('250 OK\r\n');
-      } 
-      else if (command.startsWith('DATA')) {
-        writeAndLog('354 End data with <CR><LF>.<CR><LF>\r\n');
-      } 
-      else if (command.includes('\r\n.\r\n')) {
-        writeAndLog('250 OK: Queued\r\n');
-        this.processEmail(dataBuffer, clientId, conversationLog.join('\n'));
-        dataBuffer = '';
-      } 
-      else if (command.startsWith('QUIT')) {
-        writeAndLog('221 Bye\r\n');
-        socket.end();
+          const unstuffed = line.startsWith('..') ? line.slice(1) : line;
+          logClientLine(unstuffed, 'D');
+          dataLines.push(unstuffed);
+          continue;
+        }
+
+        if (line === '') {
+          continue;
+        }
+
+        logClientLine(line);
+        const upper = line.toUpperCase();
+
+        // CHAOS MODE: DROP (Kill connection mid-stream)
+        if (this.mode === 'DROP' && upper.startsWith('DATA')) {
+          console.log(`[${clientId}] Simulating DROP...`);
+          conversationLog.push('S: (Connection dropped)');
+          socket.destroy();
+          this.logFailure(clientId, 'Connection Reset at DATA', conversationLog.join('\n'));
+          return;
+        }
+
+        // Standard SMTP State Machine
+        if (upper.startsWith('EHLO') || upper.startsWith('HELO')) {
+          writeAndLog('250-Hello\r\n250 OK\r\n');
+        } else if (upper.startsWith('MAIL FROM')) {
+          writeAndLog('250 OK\r\n');
+        } else if (upper.startsWith('RCPT TO')) {
+          writeAndLog('250 OK\r\n');
+        } else if (upper.startsWith('DATA')) {
+          writeAndLog('354 End data with <CR><LF>.<CR><LF>\r\n');
+          inData = true;
+          dataLines = [];
+        } else if (upper.startsWith('RSET')) {
+          inData = false;
+          dataLines = [];
+          writeAndLog('250 OK\r\n');
+        } else if (upper.startsWith('NOOP')) {
+          writeAndLog('250 OK\r\n');
+        } else if (upper.startsWith('QUIT')) {
+          writeAndLog('221 Bye\r\n');
+          socket.end();
+        } else {
+          writeAndLog('502 Command not implemented\r\n');
+        }
       }
     });
   }
 
-async processEmail(rawString, id, conversationLog) {
+async processEmail(emailContent, id, conversationLog) {
     try {
-      // The rawString contains all client commands accumulated in dataBuffer
-      // We need to find the DATA command and extract everything after it until the terminator
-      const dataIndex = rawString.indexOf('DATA\r\n');
-      if (dataIndex === -1) {
-        console.error('Could not find DATA command in buffer');
-        console.log('Raw string:', rawString);
-        return;
-      }
-      
-      // Extract email content: everything after "DATA\r\n" and before "\r\n.\r\n"
-      const contentStart = dataIndex + 'DATA\r\n'.length;
-      const contentEnd = rawString.indexOf('\r\n.\r\n', contentStart);
-      
-      const emailContent = contentEnd !== -1 
-        ? rawString.substring(contentStart, contentEnd)
-        : rawString.substring(contentStart);
-      
       console.log('=== DEBUG: Email Content ===');
       console.log('Email content to parse:', emailContent);
       
@@ -173,8 +198,12 @@ async processEmail(rawString, id, conversationLog) {
         conversationLog: conversationLog,
       };
       
-      await this.db.addEmail(emailObj);
-      this.window.webContents.send('email-update', emailObj); // Send to UI
+      if (this.db) {
+        await this.db.addEmail(emailObj);
+      }
+      if (this.window && this.window.webContents) {
+        this.window.webContents.send('email-update', emailObj); // Send to UI
+      }
       
     } catch (err) {
       console.error('Parse Error', err);
@@ -193,7 +222,14 @@ async processEmail(rawString, id, conversationLog) {
       timestamp: new Date(),
       conversationLog: conversationLog,
     };
-    this.window.webContents.send('email-update', failObj);
+    if (this.db) {
+      this.db.addEmail(failObj).catch((err) => {
+        console.error('Failed to persist failure event', err);
+      });
+    }
+    if (this.window && this.window.webContents) {
+      this.window.webContents.send('email-update', failObj);
+    }
   }
 
   setChaosMode(mode) {

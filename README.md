@@ -227,6 +227,20 @@ Get the latest macOS, Windows, and Linux builds from GitHub Releases:
 
 Note: Builds are currently unsigned. macOS and Windows may show a security warning on first launch.
 
+If macOS blocks the app, you can remove the quarantine flag after moving it to Applications:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Postmortem.app
+```
+
+If Windows shows a SmartScreen warning, click "More info" → "Run anyway".
+
+On Linux, AppImage files may need to be marked executable:
+
+```bash
+chmod +x Postmortem-*.AppImage
+```
+
 ---
 
 ## 🏷️ Release Process

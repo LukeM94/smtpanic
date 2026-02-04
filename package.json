@@ -5,7 +5,10 @@
   "version": "1.0.0",
   "type": "module",
   "description": "The Chaos Engineering Tool for Email",
-  "author": "Postmortem Team",
+  "author": {
+    "name": "Luke Morton",
+    "email": "software@lukemorton.ie"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -57,6 +60,7 @@
   "build": {
     "appId": "com.postmortem.chaos",
     "productName": "Postmortem",
+    "icon": "public/icon.png",
     "directories": {
       "output": "release"
     },
@@ -75,7 +79,6 @@
         "dmg",
         "zip"
       ],
-      "icon": "public/icon.icns",
       "category": "public.app-category.developer-tools"
     },
     "linux": {
@@ -83,7 +86,6 @@
         "AppImage",
         "deb"
       ],
-      "icon": "public/icon.png",
       "category": "Development"
     },
     "nsis": {

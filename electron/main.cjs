@@ -56,8 +56,25 @@ ipcMain.handle('get-emails', async () => {
   return await db.getEmails();
 });
 
+ipcMain.handle('get-server-info', async () => {
+  return { host: '127.0.0.1', port: engine?.port ?? null };
+});
+
 ipcMain.on('open-external', (event, url) => {
-  shell.openExternal(url);
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      shell.openExternal(url);
+    }
+  } catch (error) {
+    console.error('Blocked invalid external URL:', url, error);
+  }
+});
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) {
+    createWindow();
+  }
 });
 
 app.on('window-all-closed', () => {
