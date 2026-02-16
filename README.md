@@ -252,8 +252,8 @@ Produces `.dmg`, `.exe`, and `.AppImage` installers in `release/`.
 Releases are published automatically via GitHub Actions when a version tag is pushed:
 
 ```bash
-git tag -a v1.0.5 -m "Release v1.0.5"
-git push origin v1.0.5
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
 ```
 
 The workflow lints, tests, and builds on all three platforms before publishing.
