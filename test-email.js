@@ -1,10 +1,11 @@
 import net from 'net';
 
 const client = new net.Socket();
-const port = 1025;
-const host = 'localhost';
+const parsedPort = Number.parseInt(process.env.SMTPANIC_SMTP_PORT || '', 10);
+const port = Number.isFinite(parsedPort) ? parsedPort : 1026;
+const host = process.env.SMTPANIC_SMTP_HOST || '127.0.0.1';
 
-console.log('Connecting to Postmortem...');
+console.log(`Connecting to SMTPanic at ${host}:${port}...`);
 
 client.connect(port, host, () => {
     console.log('Connected! Sending email...');
@@ -22,7 +23,7 @@ client.connect(port, host, () => {
         'To: User <user@example.com>\r\n' +
         'Message-ID: <test-' + Date.now() + '@startup.com>\r\n' +
         'Content-Type: text/html; charset=utf-8\r\n' +
-        'X-Mailer: Postmortem Test Client\r\n' +
+        'X-Mailer: SMTPanic Test Client\r\n' +
         'X-Custom-Header: Testing Headers Display\r\n' +
         '\r\n' +
         '<h1>Hello from the Chaos Engine!</h1>\r\n' +

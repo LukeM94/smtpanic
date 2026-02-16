@@ -1,121 +1,102 @@
-# ⚰️ Postmortem
+# ⚰️ SMTPanic
 
-[![GitHub tag](https://img.shields.io/github/v/tag/LukeM94/postmortem)](https://github.com/LukeM94/postmortem/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
+[![GitHub tag](https://img.shields.io/github/v/tag/LukeM94/smtpanic)](https://github.com/LukeM94/smtpanic/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
 
-**The Chaos Engineering Tool for Email!**
+**The chaos engineering tool for email.**
 
-Email fails in production — slowly, silently, and expensively.
+Every dev has an SMTP trap (MailHog, Mailpit, etc.) to *view* emails locally.
+**SMTPanic flips the model.**
 
-Postmortem lets you **break email on purpose** during development, so you can prove your application retries, recovers, and alerts correctly *before* users do.
+It doesn't just display email — it simulates the *failure* to send it. Point your app at SMTPanic, choose a chaos mode, and verify that your retry logic, alerting, and fallback handling actually work — before your users find out they don't.
 
-Open source and free to use. If it helps, consider buying a coffee: [buymeacoffee.com/lukemorton](https://buymeacoffee.com/lukemorton)
-
----
-
-## ⚡️ The Pitch
-
-Every developer has an SMTP trap (MailHog, Mailpit, etc.) to view emails locally.  
-**Postmortem flips the model.**
-
-It doesn’t just display email — it simulates the *failure* to send it.
-
-Postmortem runs as a local SMTP proxy that can intentionally **time out**, **drop connections**, or **reject delivery**, allowing you to verify that your app’s retry logic and error handling actually work.
-
-If your email pipeline breaks in production, Postmortem makes sure it already broke on your machine first.
+Open source and free. If it helps, please consider [buying a coffee](https://buymeacoffee.com/lukemorton).
 
 ---
 
-## 🛠 Architecture
+## ⬇️ Download
 
-Postmortem is a desktop application with a split architecture:
+Get the latest macOS, Windows, and Linux builds from GitHub Releases:
 
-### The Chaos Engine (Backend)
-A raw Node.js TCP server running in the Electron **Main Process**.
+**[Download SMTPanic →](https://github.com/LukeM94/smtpanic/releases/latest)**
 
-- Listens on `127.0.0.1:1025`
-- Implements a deliberately failure-oriented SMTP state machine
-- Can accept, stall, drop, or reject connections on command
-
-### The Morgue (Frontend)
-A React + Tailwind dashboard running in the **Renderer Process**.
-
-- Displays captured messages
-- Shows SMTP diagnostics and the **Cause of Death**
-- Communicates with the engine via IPC
-
-### Execution Flow
-
-```mermaid
-graph LR
-    A[User Application] -- SMTP (Port 1025) --> B[Chaos Engine]
-    B{Chaos Mode?}
-    B -- Timeout / Drop --> C[Kill Connection]
-    B -- Healthy --> D[Parse & Store on Disk]
-    D --> E[React Dashboard]
-````
+> Builds are unsigned. macOS and Windows will show a security warning on first launch.
+>
+> **macOS** — move to Applications, then run:
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/SMTPanic.app
+> ```
+> **Windows** — click "More info" → "Run anyway" on the SmartScreen prompt.
+> **Linux** — mark the AppImage executable: `chmod +x SMTPanic-*.AppImage`
 
 ---
 
-## 💀 Chaos Modes (The Specs)
+## 💀 Chaos Modes
 
-Postmortem supports **deterministic** chaos modes.
-You switch these via the UI dropdown.
+Switch modes from the dropdown. All modes support a **Chaos Chance** slider (0–100%) under **Chaos Tuning** to apply failures probabilistically.
 
-### 🟢 1. HEALTHY (Standard)
+### 🟢 HEALTHY — Normal Operation
 
-**Behavior:** Acts as a compliant SMTP server.
+Acts as a compliant SMTP server. Accepts email, stores it locally, displays it in the dashboard.
 
-* Handshake: `220 OK`
-* Latency: `<10ms`
-* Result: Accepts email, stores in memory, displays in UI
-
-**Use case:**
-Verifying email content, HTML rendering, links, and headers.
+**Use for:** verifying email content, HTML rendering, headers, and links.
 
 ---
 
-### 🟡 2. TIMEOUT (The Hang)
+### 🟡 TIMEOUT — The Hang
 
-**Behavior:** Accepts the TCP connection, then goes silent.
+Accepts the TCP connection, then goes completely silent. The connection stays open until the client gives up.
 
-* Handshake: None
-* Result: Connection remains open until the client times out
-
-**Test for:**
-Does your app hang the entire user request when the SMTP server stalls?
-*In production, this turns a transient outage into a full-site slowdown.*
+**Test for:** does your app hang the entire user request when the mail server stalls? In production, this turns a transient outage into a full-site slowdown.
 
 ---
 
-### 🔴 3. DROP (The Network Failure)
+### 🔴 DROP — Network Failure
 
-**Behavior:** Begins the SMTP handshake, waits for the `DATA` command, then abruptly closes the socket.
+Completes the SMTP handshake, then drops the connection the moment `DATA` arrives — simulating a mid-flight network reset (`ECONNRESET`).
 
-* Handshake: `220 OK → 250 OK`
-* Trigger: `DATA`
-* Result: `ECONNRESET`
-
-**Test for:**
-Does your background worker retry the job automatically, or does the email vanish forever?
+**Test for:** does your background worker retry automatically, or does the email vanish forever?
 
 ---
 
-### ⛔ 4. REJECT (The Hard Fail)
+### ⛔ REJECT — Hard Fail
 
-**Behavior:** Immediately rejects the connection with a permanent error.
+Immediately rejects with `554 5.7.1 Service unavailable`.
 
-* Response: `554 5.7.1 Service unavailable`
-* Result: Fatal SMTP error
+**Test for:** does your app alert an admin, or does it fail silently and move on?
 
-**Test for:**
-Does your app alert an admin, or does it fail silently and move on?
+---
+
+### 🔵 LATENCY — Slow and Unstable
+
+Delays every SMTP response by a configurable base latency with random jitter, simulating a degraded mail provider without hard failures.
+
+**Test for:** does your app surface slow-email warnings and stay responsive before a full outage hits?
+
+---
+
+## 🛟 Safety Controls
+
+- **Stop active chaos** — immediately closes all in-flight chaos sockets.
+- **Auto rollback** — switching any mode back to `HEALTHY` unwinds in-flight sessions automatically.
+- **Chaos Tuning** — set Chaos Chance to `0%` to pass all traffic through cleanly without switching modes.
+- **Clear inbox** — wipes locally stored messages for a clean run.
 
 ---
 
 ## 🔌 Integration Guide
 
-Point your application to `localhost:1025`.
-No authentication or TLS required.
+Point your app at `localhost:1025`. No authentication or TLS required.
+
+### Node.js (Nodemailer)
+
+```js
+const transport = nodemailer.createTransport({
+  host: 'localhost',
+  port: 1025,
+  secure: false,
+  ignoreTLS: true,
+});
+```
 
 ### Django (`settings.py`)
 
@@ -135,55 +116,98 @@ MAIL_PORT=1025
 MAIL_ENCRYPTION=null
 ```
 
-### Node.js (Nodemailer)
-
-```js
-const transport = nodemailer.createTransport({
-  host: 'localhost',
-  port: 1025,
-  secure: false,
-  ignoreTLS: true
-});
-```
-
----
-
-## 💻 Tech Stack & Implementation Details
-
-### Core Technologies
-
-* **Runtime:** Electron (v40+)
-* **Backend:** Node.js `net` module (raw TCP) + `mailparser`
-* **Frontend:** React (Vite) + Tailwind CSS
-* **Security:** DOMPurify (HTML sanitisation)
-* **Storage:** Local JSON database (persisted under Electron user data)
-
-### Directory Structure
-
-```bash
-postmortem/
-├── electron/
-│   ├── main.cjs         # App lifecycle & window management
-│   └── chaos-engine.cjs # The SMTP state machine (the product)
-├── src/
-│   ├── App.tsx          # Dashboard logic
-│   └── main.tsx         # React entry point
-├── package.json         # Scripts: "electron:start"
-└── README.md            # You are here
-```
-
 ---
 
 ## 🔐 Security Notes
 
-Postmortem is a **local developer tool**.
+SMTPanic is a **local developer tool**.
 
-* Binds to `127.0.0.1` by default
-* Does **not** support `STARTTLS` (by design, for inspection and failure testing)
-* HTML email is sanitised before rendering
-* No telemetry, analytics, or outbound email
+- Binds to `127.0.0.1` only — never exposed on your network
+- No `STARTTLS` support by design, for inspection and failure testing
+- HTML email is sanitised with DOMPurify before rendering
+- No telemetry, analytics, or outbound connections
 
 **Do not expose port 1025 to the public internet.**
+
+---
+
+## 📊 Diagnostics & Retention
+
+- **Copy diagnostics** — exports runtime state (mode, connections, totals, DB stats) as JSON for bug reports.
+- **SMTP Config panel** — shows the active `host:port`, or `Unavailable` with an error reason if the listener fails to bind.
+- **Email cap** — stored emails are capped at 1000 by default to prevent unbounded local growth. Override with `SMTPANIC_MAX_EMAILS` (minimum 100):
+
+```bash
+SMTPANIC_MAX_EMAILS=2000 npm run electron:start
+```
+
+---
+
+## 🧯 Troubleshooting
+
+### Port `1025` already in use
+
+SMTPanic retries automatically and will move to the next available port. Check the **SMTP Config** panel for the active host:port and update your client config accordingly.
+
+### SMTP Config shows `Unavailable`
+
+An error reason is shown directly in the panel. Resolve the bind issue (usually a port conflict or a local permissions problem), and SMTPanic will pick up once the listener is healthy.
+
+### Connection reset unexpectedly
+
+Expected in `DROP` mode. Open the **Log** tab on the affected message to see the exact failure path.
+
+### No emails showing up
+
+1. Check the SMTP host:port in SMTPanic's **SMTP Config** panel matches what your app is pointing at.
+2. Switch to `HEALTHY` and send a smoke-test email.
+3. Use **Copy diagnostics** and include the output when filing a GitHub issue.
+
+---
+
+## 🛠 Architecture
+
+SMTPanic has a split Electron architecture:
+
+### The Chaos Engine
+A raw Node.js TCP server in the Electron **Main Process**. Implements a deliberately failure-oriented SMTP state machine — no third-party SMTP library, just `net.createServer()` and a state machine that knows how to misbehave.
+
+### The Dashboard
+A React + Material UI dashboard in the **Renderer Process**. Communicates with the engine via contextBridge IPC.
+
+```mermaid
+graph LR
+    A[Your App] -- SMTP --> B[Chaos Engine]
+    B -- Timeout / Drop / Reject --> C[Failure logged to UI]
+    B -- Healthy --> D[Parse & store email]
+    D --> E[Dashboard]
+```
+
+### Stack
+
+| Layer | Technology |
+|---|---|
+| Runtime | Electron v40 |
+| SMTP engine | Node.js `net` (raw TCP) + `mailparser` |
+| Frontend | React + Vite + Material UI |
+| Storage | `lowdb` (local JSON, persisted to Electron user data) |
+| Security | DOMPurify (HTML sanitisation), contextBridge IPC isolation |
+
+### Directory Structure
+
+```
+smtpanic/
+├── electron/
+│   ├── main.cjs          # App lifecycle, IPC handlers
+│   ├── chaos-engine.cjs  # The SMTP state machine
+│   ├── database.cjs      # Local email storage
+│   └── preload.cjs       # contextBridge API surface
+├── src/
+│   ├── App.tsx           # Dashboard
+│   └── types.ts          # Shared types
+└── tests/
+    └── chaos-engine.test.cjs
+```
 
 ---
 
@@ -191,82 +215,57 @@ Postmortem is a **local developer tool**.
 
 ### Prerequisites
 
-* Node.js v18+
-* npm v9+
+- Node.js v18+
+- npm v9+
 
-### Run in Development
+### Run
 
 ```bash
 npm install
 npm run electron:start
 ```
 
-### Test SMTP
+### Run Tests
 
-Open a second terminal and run your test script:
+```bash
+npm test
+```
+
+### Test SMTP Manually
 
 ```bash
 node test-email.js
 ```
 
+> Set `SMTPANIC_SMTP_PORT` to match the active port shown in the SMTP Config panel if SMTPanic moved off 1025.
+
 ---
 
 ## 📦 Building for Release
-
-Produces platform installers in the `release/` folder.
 
 ```bash
 npm run electron:build
 ```
 
----
+Produces `.dmg`, `.exe`, and `.AppImage` installers in `release/`.
 
-## ⬇️ Download
-
-Get the latest macOS, Windows, and Linux builds from GitHub Releases:
-
-[Download Postmortem](https://github.com/LukeM94/postmortem/releases/latest)
-
-Note: Builds are currently unsigned. macOS and Windows may show a security warning on first launch.
-
-If macOS blocks the app, you can remove the quarantine flag after moving it to Applications:
+Releases are published automatically via GitHub Actions when a version tag is pushed:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/Postmortem.app
+git tag -a v1.0.5 -m "Release v1.0.5"
+git push origin v1.0.5
 ```
 
-If Windows shows a SmartScreen warning, click "More info" → "Run anyway".
-
-On Linux, AppImage files may need to be marked executable:
-
-```bash
-chmod +x Postmortem-*.AppImage
-```
+The workflow lints, tests, and builds on all three platforms before publishing.
 
 ---
 
-## 🏷️ Release Process
+## 🤝 Contributing
 
-GitHub Actions builds and publishes releases for macOS, Windows, and Linux when
-you push a version tag.
-
-```bash
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
-```
-
-Release notes are generated automatically based on PR labels.
-
-Suggested labels:
-- `feature` or `enhancement`
-- `bug` or `fix`
-- `chore` or `maintenance`
-- `skip-changelog` (excludes from notes)
+PRs and issues welcome. Bug reports with a **Copy diagnostics** payload are especially helpful.
 
 ---
 
 ## 📄 License
 
 MIT — see `LICENSE`.
-
-Changelog: see `CHANGELOG.md` (release notes live in GitHub Releases).

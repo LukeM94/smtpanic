@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Box, Button, Paper, Typography } from '@mui/material';
 
 interface Props {
   children: ReactNode;
@@ -20,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-    console.error('Postmortem Error:', error, errorInfo);
+    console.error('SMTPanic Error:', error, errorInfo);
   }
 
   handleReload = (): void => {
@@ -30,26 +31,46 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="h-screen flex items-center justify-center bg-gray-900 text-white">
-          <div className="text-center p-8 max-w-md">
-            <h1 className="text-4xl mb-4">⚰️</h1>
-            <h2 className="text-2xl font-bold mb-2">Postmortem Crashed</h2>
-            <p className="text-gray-400 mb-4">
-              Ironic, isn't it? The chaos tool encountered unexpected chaos.
-            </p>
-            <div className="bg-red-900/50 border border-red-700 rounded p-3 mb-6 text-left">
-              <code className="text-sm text-red-300">
-                {this.state.error?.message || 'Unknown error'}
-              </code>
-            </div>
-            <button
-              onClick={this.handleReload}
-              className="bg-blue-600 hover:bg-blue-700 px-6 py-2 rounded font-semibold transition-colors"
+        <Box
+          sx={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            bgcolor: 'background.default',
+            p: 2,
+          }}
+        >
+          <Paper elevation={6} sx={{ width: '100%', maxWidth: 560, p: 4 }}>
+            <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
+              SMTPanic hit an unexpected error
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              The app can usually recover with a restart.
+            </Typography>
+            <Box
+              component="pre"
+              sx={{
+                m: 0,
+                mb: 3,
+                p: 1.5,
+                borderRadius: 1,
+                border: 1,
+                borderColor: 'error.main',
+                bgcolor: 'rgba(239,68,68,0.12)',
+                color: 'error.main',
+                fontSize: '0.8rem',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}
             >
+              {this.state.error?.message || 'Unknown error'}
+            </Box>
+            <Button variant="contained" onClick={this.handleReload}>
               Restart Application
-            </button>
-          </div>
-        </div>
+            </Button>
+          </Paper>
+        </Box>
       );
     }
 

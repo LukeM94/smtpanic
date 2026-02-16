@@ -22,6 +22,7 @@ node_modules
 dist
 dist-ssr
 *.local
+allfileshas.txt
 
 # Editor directories and files
 .vscode/*

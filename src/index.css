@@ -1,1 +1,19 @@
-/* The contents of this file are replaced by Material UI's CssBaseline */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root {
+  --pm-font-sans: "Manrope", "Avenir Next", "Segoe UI", "Inter", sans-serif;
+  --pm-font-mono: "JetBrains Mono", "SFMono-Regular", "Consolas", "Menlo", monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--pm-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

@@ -23,16 +23,37 @@ async function createWindow() {
   
   if (isDev) {
     const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
-    mainWindow.loadURL(devUrl).catch(() => {
-      console.log('Waiting for Vite dev server...');
-      // Retry after a short delay
-      setTimeout(() => mainWindow.loadURL(devUrl), 1000);
-    });
+    const maxDevLoadAttempts = 30;
+    const loadDevUrl = (attempt = 1) => {
+      mainWindow.loadURL(devUrl).catch((error) => {
+        if (attempt >= maxDevLoadAttempts) {
+          console.error(`Failed to connect to Vite dev server after ${maxDevLoadAttempts} attempts`, error);
+          const message = encodeURIComponent(
+            'SMTPanic could not connect to the Vite dev server. Start it with `npm run dev` and relaunch.'
+          );
+          mainWindow.loadURL(`data:text/html;charset=utf-8,${message}`).catch(() => {});
+          return;
+        }
+        console.log(`Waiting for Vite dev server... (${attempt}/${maxDevLoadAttempts})`);
+        setTimeout(() => {
+          if (!mainWindow.isDestroyed()) {
+            loadDevUrl(attempt + 1);
+          }
+        }, 1000);
+      });
+    };
+    loadDevUrl();
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
-  // Start the Engine
+  if (engine) {
+    // Reuse the existing engine when reopening windows (macOS) to avoid duplicate listeners.
+    engine.window = mainWindow;
+    return;
+  }
+
+  // Start the Engine once for the app lifecycle.
   engine = new ChaosEngine(mainWindow, db);
   engine.start();
 }
@@ -45,10 +66,25 @@ app.whenReady().then(async () => {
 });
 
 // Handle IPC communication
-ipcMain.on('set-chaos', (event, mode) => {
+ipcMain.handle('set-chaos', async (_event, mode) => {
   if (engine) {
     engine.setChaosMode(mode);
   }
+  return engine?.getDiagnostics() || null;
+});
+
+ipcMain.handle('set-chaos-settings', async (_event, settings) => {
+  if (!engine) {
+    return null;
+  }
+  return engine.setChaosSettings(settings);
+});
+
+ipcMain.handle('stop-chaos', async () => {
+  if (!engine) {
+    return { stoppedCount: 0, activeConnections: 0 };
+  }
+  return engine.stopActiveExperiments();
 });
 
 // Get emails from database
@@ -56,8 +92,23 @@ ipcMain.handle('get-emails', async () => {
   return await db.getEmails();
 });
 
+ipcMain.handle('clear-emails', async () => {
+  return await db.clearEmails();
+});
+
 ipcMain.handle('get-server-info', async () => {
-  return { host: '127.0.0.1', port: engine?.port ?? null };
+  if (!engine) {
+    return { host: '127.0.0.1', port: null, error: null };
+  }
+  return engine.getServerInfo();
+});
+
+ipcMain.handle('get-diagnostics', async () => {
+  const dbStats = await db.getStats();
+  return {
+    ...(engine?.getDiagnostics() || {}),
+    ...dbStats,
+  };
 });
 
 ipcMain.on('open-external', (event, url) => {
