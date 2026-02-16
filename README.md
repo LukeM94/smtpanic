@@ -1,4 +1,4 @@
-# ⚰️ SMTPanic
+# 📨 SMTPanic
 
 [![GitHub tag](https://img.shields.io/github/v/tag/LukeM94/smtpanic)](https://github.com/LukeM94/smtpanic/releases) [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-donate-FFDD00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/lukemorton)
 
